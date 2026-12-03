@@ -30,9 +30,9 @@ class GestionCorteCaja implements GestionCorteCajaUseCase {
     required int corteId,
     required double totalReal,
   }) {
-    if (totalReal < 0) {
+    if (totalReal <= 0) {
       throw const CorteCajaFailure(
-        'El efectivo contado no puede ser negativo.',
+        'El efectivo contado debe ser mayor a \$0.00 para cerrar el corte.',
       );
     }
     return _gateway.cerrarCorte(corteId: corteId, totalReal: totalReal);

@@ -268,6 +268,11 @@ void main() {
         () => gestion.cerrarCorte(corteId: 1, totalReal: -5),
         throwsA(isA<CorteCajaFailure>()),
       );
+
+      expect(
+        () => gestion.cerrarCorte(corteId: 1, totalReal: 0),
+        throwsA(isA<CorteCajaFailure>()),
+      );
     });
   });
 
@@ -301,9 +306,9 @@ void main() {
           (w) => w is TextField && w.controller?.text == texto,
         );
         expect(fake.consultasCorteActivo, 1);
-        expect(contado('100.00'), findsOneWidget);
+        expect(contado(''), findsOneWidget);
 
-        // Anticipo en otra pantalla: el esperado sube y, sin tocar, se rellena.
+        // Anticipo en otra pantalla: actualiza el esperado y mantiene el campo vacío sin autocompletar.
         await fake.abrirCorte(sucursalId: 1, montoInicial: 250);
         cobros.value++;
         await tester.pump();
@@ -314,10 +319,10 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(fake.consultasCorteActivo, 2);
-        expect(contado('250.00'), findsOneWidget);
+        expect(contado(''), findsOneWidget);
 
         // Lo que escribió el cajero se respeta en la siguiente recarga.
-        await tester.enterText(contado('250.00'), '300');
+        await tester.enterText(contado(''), '300');
         await fake.abrirCorte(sucursalId: 1, montoInicial: 400);
         cobros.value++;
         await tester.pumpAndSettle();
@@ -409,7 +414,25 @@ void main() {
         await tester.ensureVisible(botonCorte);
         expect(botonCorte, findsOneWidget);
 
-        // Sin diferencia inicialmente al coincidir
+        // Inicia vacío (placeholder 0.00) sin autocompletar el efectivo esperado
+        final campoContado = find.byType(TextField);
+        expect(tester.widget<TextField>(campoContado).controller?.text, '');
+        expect(find.text('Faltante: -\$2,100.00'), findsOneWidget);
+
+        // No permite cerrar el corte si el efectivo contado es 0.00
+        await tester.tap(botonCorte);
+        await tester.pumpAndSettle();
+        expect(fake.cerrarCorteLlamadas, 0);
+        expect(
+          find.text(
+            'El efectivo contado debe ser mayor a \$0.00 para cerrar el corte.',
+          ),
+          findsWidgets,
+        );
+
+        // Al capturar el efectivo contado coincidente, marca sin diferencia
+        await tester.enterText(campoContado, '2100.00');
+        await tester.pumpAndSettle();
         expect(find.text('Sin diferencia - \$0.00'), findsOneWidget);
       },
     );

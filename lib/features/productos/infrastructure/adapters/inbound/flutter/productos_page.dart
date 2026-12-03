@@ -584,55 +584,102 @@ class _ProductosPageState extends State<ProductosPage> {
     child: _tarjetaContenido(p),
   );
 
-  Widget _tarjetaContenido(Producto p) => Container(
-    margin: const EdgeInsets.only(bottom: 16),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: BarroTheme.border),
-      borderRadius: BorderRadius.circular(21),
+  /// Dos tarjetas por fila; la última queda sola a la izquierda si son impares.
+  List<Widget> _cuadricula() => [
+    for (var i = 0; i < _productos.length; i += 2)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _tarjeta(_productos[i])),
+            const SizedBox(width: 12),
+            Expanded(
+              child: i + 1 < _productos.length
+                  ? _tarjeta(_productos[i + 1])
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      ),
+  ];
+
+  Widget _tarjetaContenido(Producto p) => Material(
+    color: Colors.white,
+    shape: RoundedRectangleBorder(
+      side: const BorderSide(color: BarroTheme.border),
+      borderRadius: BorderRadius.circular(16),
     ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: () => _abrirDetalle(p),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+        padding: const EdgeInsets.all(8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ProductoImagen(
-              key: ValueKey('producto-imagen-${p.id}'),
-              size: 200,
-              proporcion: 4 / 3,
-              url: p.imagenUrl,
+            Stack(
+              children: [
+                ProductoImagen(
+                  key: ValueKey('producto-imagen-${p.id}'),
+                  size: 100,
+                  proporcion: 1,
+                  url: p.imagenUrl,
+                ),
+                if (p.descuentos.isNotEmpty)
+                  Positioned(
+                    top: 6,
+                    left: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: BarroTheme.primary,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        'Descuento',
+                        style: BarroTheme.type(
+                          10,
+                          14,
+                          weight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            const SizedBox(height: 12),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    p.nombre,
-                    style: BarroTheme.type(18, 25, weight: FontWeight.w700),
+                  // Alto fijo de dos líneas: las tarjetas de una fila quedan parejas.
+                  SizedBox(
+                    height: 40,
+                    child: Text(
+                      p.nombre,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: BarroTheme.type(14, 20, weight: FontWeight.w700),
+                    ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     formatoPrecio(p.precio),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: BarroTheme.type(
+                      17,
                       24,
-                      30,
                       weight: FontWeight.w700,
                       color: BarroTheme.primary,
                     ),
                   ),
                 ],
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => _abrirDetalle(p),
-                child: const Text('Ver producto →'),
               ),
             ),
           ],
@@ -883,7 +930,7 @@ class _ProductosPageState extends State<ProductosPage> {
             )
           else ...[
             if (_productos.isEmpty) _sinResultados(),
-            for (final p in _productos) _tarjeta(p),
+            ..._cuadricula(),
             if (!_ultima)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),

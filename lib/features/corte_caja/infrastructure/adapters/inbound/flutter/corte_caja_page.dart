@@ -67,6 +67,7 @@ class _CorteCajaPageState extends State<CorteCajaPage>
     text: '0.00',
   );
   double _diferencia = 0.0;
+  String? _errorContado;
   bool _guardando = false;
   bool _abriendoVenta = false;
 
@@ -112,15 +113,12 @@ class _CorteCajaPageState extends State<CorteCajaPage>
     if (_corte == null) return;
     final texto = _contadoCtrl.text.trim().replaceAll(',', '');
     final valor = double.tryParse(texto);
-    if (valor != null) {
-      setState(() {
-        _diferencia = valor - _corte!.efectivoEsperado;
-      });
-    } else {
-      setState(() {
-        _diferencia = -_corte!.efectivoEsperado;
-      });
-    }
+    setState(() {
+      _errorContado = null;
+      _diferencia = valor != null
+          ? valor - _corte!.efectivoEsperado
+          : -_corte!.efectivoEsperado;
+    });
   }
 
   /// [silencioso]: sigue mostrando lo actual mientras consulta y, si falla,
@@ -131,6 +129,7 @@ class _CorteCajaPageState extends State<CorteCajaPage>
       setState(() {
         _cargando = true;
         _error = null;
+        _errorContado = null;
       });
     }
 
@@ -138,21 +137,20 @@ class _CorteCajaPageState extends State<CorteCajaPage>
       final corte = await widget.gestion.obtenerCorteActivo(widget.sucursalId);
       if (!mounted || consulta != _consulta) return;
       final anterior = _corte;
-      // Lo escrito por el cajero en "efectivo contado" no se pisa; solo se
-      // rellena si sigue con el esperado de antes (o no había corte).
-      final sinTocar =
-          anterior == null ||
-          _contadoCtrl.text == anterior.efectivoEsperado.toStringAsFixed(2);
       setState(() {
         _corte = corte;
         _cargando = false;
         _error = null;
       });
       if (corte != null) {
-        if (sinTocar) {
-          _contadoCtrl.text = corte.efectivoEsperado.toStringAsFixed(2);
+        // Al entrar con caja recién cargada se inicia en 0.00 (sin autocompletar
+        // el efectivo esperado); en recargas silenciosas se conserva lo escrito.
+        if (anterior == null) {
+          _contadoCtrl.clear();
         }
         _onContadoChanged();
+      } else {
+        _contadoCtrl.clear();
       }
     } on CorteCajaFailure catch (e) {
       if (!mounted || consulta != _consulta) return;
@@ -196,9 +194,9 @@ class _CorteCajaPageState extends State<CorteCajaPage>
       setState(() {
         _corte = nuevoCorte;
         _guardando = false;
-        final esperadoStr = nuevoCorte.efectivoEsperado.toStringAsFixed(2);
-        _contadoCtrl.text = esperadoStr;
-        _diferencia = 0.0;
+        _errorContado = null;
+        _contadoCtrl.clear();
+        _diferencia = -nuevoCorte.efectivoEsperado;
       });
       NotificacionServicio.exito(context, 'Caja abierta correctamente.');
     } on CorteCajaFailure catch (e) {
@@ -219,12 +217,14 @@ class _CorteCajaPageState extends State<CorteCajaPage>
   Future<void> _confirmarYCerrarCorte() async {
     if (_corte == null) return;
     final contadoStr = _contadoCtrl.text.trim().replaceAll(',', '');
-    final contado = double.tryParse(contadoStr);
-    if (contado == null || contado < 0) {
-      NotificacionServicio.advertencia(
-        context,
-        'Ingresa una cantidad de efectivo contado válida.',
-      );
+    // Campo vacío (solo placeholder) equivale a $0.00.
+    final contado = double.tryParse(contadoStr.isEmpty ? '0' : contadoStr);
+    if (contado == null || contado <= 0) {
+      final mensaje = contado == null || contado < 0
+          ? 'Ingresa una cantidad de efectivo contado válida.'
+          : 'El efectivo contado debe ser mayor a \$0.00 para cerrar el corte.';
+      setState(() => _errorContado = mensaje);
+      NotificacionServicio.advertencia(context, mensaje);
       return;
     }
 
@@ -426,36 +426,45 @@ class _CorteCajaPageState extends State<CorteCajaPage>
           ),
   );
 
-  InputDecoration _decoracionMonto({required IconData icono}) =>
-      InputDecoration(
-        prefixIcon: Icon(icono, color: BarroTheme.primary),
-        prefixText: '\$ ',
-        prefixStyle: BarroTheme.type(
-          20,
-          26,
-          weight: FontWeight.w700,
-          color: BarroTheme.primary,
-        ),
-        filled: true,
-        fillColor: BarroTheme.background,
-        hintText: '0.00',
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 16,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: BarroTheme.border),
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: BarroTheme.border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: BarroTheme.primary, width: 2),
-        ),
-      );
+  InputDecoration _decoracionMonto({
+    required IconData icono,
+    String? errorText,
+  }) => InputDecoration(
+    prefixIcon: Icon(icono, color: BarroTheme.primary),
+    prefixText: '\$ ',
+    prefixStyle: BarroTheme.type(
+      20,
+      26,
+      weight: FontWeight.w700,
+      color: BarroTheme.primary,
+    ),
+    filled: true,
+    fillColor: BarroTheme.background,
+    hintText: '0.00',
+    errorText: errorText,
+    errorMaxLines: 2,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: BarroTheme.border),
+    ),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: BarroTheme.border),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: BarroTheme.primary, width: 2),
+    ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: BarroTheme.error),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: BarroTheme.error, width: 2),
+    ),
+  );
 
   Widget _construirError() => Padding(
     padding: const EdgeInsets.all(24),
@@ -822,7 +831,10 @@ class _CorteCajaPageState extends State<CorteCajaPage>
                     ),
                   ],
                   style: BarroTheme.type(20, 26, weight: FontWeight.w700),
-                  decoration: _decoracionMonto(icono: Icons.payments_outlined),
+                  decoration: _decoracionMonto(
+                    icono: Icons.payments_outlined,
+                    errorText: _errorContado,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Align(
