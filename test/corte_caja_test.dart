@@ -306,9 +306,9 @@ void main() {
           (w) => w is TextField && w.controller?.text == texto,
         );
         expect(fake.consultasCorteActivo, 1);
-        expect(contado('0.00'), findsOneWidget);
+        expect(contado(''), findsOneWidget);
 
-        // Anticipo en otra pantalla: actualiza el esperado y mantiene 0.00 sin autocompletar.
+        // Anticipo en otra pantalla: actualiza el esperado y mantiene el campo vacío sin autocompletar.
         await fake.abrirCorte(sucursalId: 1, montoInicial: 250);
         cobros.value++;
         await tester.pump();
@@ -319,10 +319,10 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(fake.consultasCorteActivo, 2);
-        expect(contado('0.00'), findsOneWidget);
+        expect(contado(''), findsOneWidget);
 
         // Lo que escribió el cajero se respeta en la siguiente recarga.
-        await tester.enterText(contado('0.00'), '300');
+        await tester.enterText(contado(''), '300');
         await fake.abrirCorte(sucursalId: 1, montoInicial: 400);
         cobros.value++;
         await tester.pumpAndSettle();
@@ -414,9 +414,9 @@ void main() {
         await tester.ensureVisible(botonCorte);
         expect(botonCorte, findsOneWidget);
 
-        // Inicia en 0.00 sin autocompletar el efectivo esperado
+        // Inicia vacío (placeholder 0.00) sin autocompletar el efectivo esperado
         final campoContado = find.byType(TextField);
-        expect(tester.widget<TextField>(campoContado).controller?.text, '0.00');
+        expect(tester.widget<TextField>(campoContado).controller?.text, '');
         expect(find.text('Faltante: -\$2,100.00'), findsOneWidget);
 
         // No permite cerrar el corte si el efectivo contado es 0.00

@@ -62,9 +62,7 @@ class _CorteCajaPageState extends State<CorteCajaPage>
   CorteCaja? _corte;
 
   // Controladores para apertura y cierre
-  final TextEditingController _contadoCtrl = TextEditingController(
-    text: '0.00',
-  );
+  final TextEditingController _contadoCtrl = TextEditingController();
   final TextEditingController _aperturaCtrl = TextEditingController(
     text: '0.00',
   );
@@ -148,11 +146,11 @@ class _CorteCajaPageState extends State<CorteCajaPage>
         // Al entrar con caja recién cargada se inicia en 0.00 (sin autocompletar
         // el efectivo esperado); en recargas silenciosas se conserva lo escrito.
         if (anterior == null) {
-          _contadoCtrl.text = '0.00';
+          _contadoCtrl.clear();
         }
         _onContadoChanged();
       } else {
-        _contadoCtrl.text = '0.00';
+        _contadoCtrl.clear();
       }
     } on CorteCajaFailure catch (e) {
       if (!mounted || consulta != _consulta) return;
@@ -197,7 +195,7 @@ class _CorteCajaPageState extends State<CorteCajaPage>
         _corte = nuevoCorte;
         _guardando = false;
         _errorContado = null;
-        _contadoCtrl.text = '0.00';
+        _contadoCtrl.clear();
         _diferencia = -nuevoCorte.efectivoEsperado;
       });
       NotificacionServicio.exito(context, 'Caja abierta correctamente.');
@@ -219,7 +217,8 @@ class _CorteCajaPageState extends State<CorteCajaPage>
   Future<void> _confirmarYCerrarCorte() async {
     if (_corte == null) return;
     final contadoStr = _contadoCtrl.text.trim().replaceAll(',', '');
-    final contado = double.tryParse(contadoStr);
+    // Campo vacío (solo placeholder) equivale a $0.00.
+    final contado = double.tryParse(contadoStr.isEmpty ? '0' : contadoStr);
     if (contado == null || contado <= 0) {
       final mensaje = contado == null || contado < 0
           ? 'Ingresa una cantidad de efectivo contado válida.'
